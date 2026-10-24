@@ -139,6 +139,22 @@
         .power-btn { padding: 10px 20px; border: 2px solid var(--gta-blue); color: var(--gta-blue); background: rgba(0,0,0,0.5); font-family: 'Michroma'; font-size: 0.7rem; cursor: pointer; transition: 0.3s; text-transform: uppercase;}
         .power-btn.on { color: #fff; background: #a22; border-color: #f55; text-shadow: 0 0 5px #fff; box-shadow: 0 0 10px rgba(255, 85, 85, 0.4);}
 
+        .season-btn { 
+            padding: 10px 20px; 
+            border: 2px solid var(--signal-warn); 
+            color: var(--signal-warn); 
+            background: rgba(0,0,0,0.5); 
+            font-family: 'Michroma'; 
+            font-size: 0.7rem; 
+            cursor: pointer; 
+            transition: 0.3s; 
+            text-transform: uppercase;
+        }
+        .season-btn:hover {
+            background: rgba(243, 156, 18, 0.2);
+            box-shadow: 0 0 10px rgba(243, 156, 18, 0.4);
+        }
+        
         /* GTA HUD (Bottom Right) */
         .hud {
             position: absolute;
@@ -231,7 +247,11 @@
             <div class="gta-slider-label">Poziom Głośności</div>
             <div class="gta-volume-bar" id="gta-slider"></div>
         </div>
-        <button class="power-btn" id="power-toggle">ZASILANIE: WYŁ</button>
+        <!-- Wrap the buttons to display them side by side -->
+        <div style="display: flex; gap: 10px; z-index: 20;">
+            <button class="power-btn" id="power-toggle">ZASILANIE: WYŁ</button>
+            <button class="season-btn" id="season-toggle" onclick="toggleSeason()">PORA: AUTO</button>
+        </div>
     </div>
 
     <div class="hud">
@@ -282,7 +302,12 @@
         let trackInterval = null;
 
         // Funkcja sprawdzająca porę roku
+        let manualSeason = localStorage.getItem('forced_season') || 'auto';
+
+        // Updated getSeason function
         function getSeason() {
+            if (manualSeason !== 'auto') return manualSeason; // Override if manually set
+            
             const date = new Date();
             const month = date.getMonth() + 1; 
             const day = date.getDate();
@@ -294,6 +319,30 @@
 
         const currentSeason = getSeason();
 
+        // Season Toggle Function
+        function toggleSeason() {
+            const seasonOrder = ['auto', 'normal', 'summer', 'christmas'];
+            let currentIndex = seasonOrder.indexOf(manualSeason);
+            let nextIndex = (currentIndex + 1) % seasonOrder.length;
+            
+            localStorage.setItem('forced_season', seasonOrder[nextIndex]);
+            location.reload(); // Reload to properly assign all season-specific audio URLs
+        }
+
+        // Initialize Button Text on Load
+        (function initSeasonBtn() {
+            const btn = document.getElementById('season-toggle');
+            if (btn) {
+                const labels = {
+                    'auto': 'PORA: AUTO',
+                    'normal': 'PORA: ZWYKŁA',
+                    'summer': 'PORA: LATO',
+                    'christmas': 'PORA: ZIMA'
+                };
+                btn.innerText = labels[manualSeason];
+            }
+        })();
+
         // Aplikacja efektu pory roku
         if (currentSeason === 'christmas') seasonFx.classList.add('fx-christmas');
         else if (currentSeason === 'summer') seasonFx.classList.add('fx-summer');
@@ -302,32 +351,32 @@
         const defaultStations = [
             { 
                 id: 1, name: "Select FM", img: "station1.png", 
-                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/e7n72xdl8o1fthbjpzkbh/sel.mp3?rlkey=0rfvv4o0wutf1gq6dlkn9hfne&st=o2u228ua&raw=1" : currentSeason === 'christmas' ? "LINK_SWIETA_1&raw=1" : "https://www.dropbox.com/scl/fi/obsh5t9x4dtczycdwtsdw/station1.mp3?rlkey=uecqgdw5qulm0bbnhpftu79yk&st=vd5zxhl8&raw=1",
+                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/e7n72xdl8o1fthbjpzkbh/sel.mp3?rlkey=0rfvv4o0wutf1gq6dlkn9hfne&st=o2u228ua&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/i9eug39naxtdk7mfoif3t/slctxmas.mp3?rlkey=g1j2kdn50tf3xd11ojtwnfvev&st=0fstmrat&raw=1" : "https://www.dropbox.com/scl/fi/obsh5t9x4dtczycdwtsdw/station1.mp3?rlkey=uecqgdw5qulm0bbnhpftu79yk&st=vd5zxhl8&raw=1",
                 tracks: ["DJ Flash - Midnight Ride", "Neon Synth - City Lights", "Retro Wave - Ocean View"]
             },
             { 
                 id: 2, name: "Ambience 103.9", img: "station2.png", 
-                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/prgv69zmp0pct4b2q8aqv/amb.mp3?rlkey=7zjds1hkvghz5jerls8oz04qe&st=0fwciyae&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/51q6i90j2cmkvlq1a5mfj/amb.mp3?rlkey=0tasi1pglzots2k9p79qlyo26&st=jdywbcvz&raw=1" : "https://www.dropbox.com/scl/fi/8yjpfpx4a4x96rwasgg31/station2.mp3?rlkey=5fv9qjnjfqu3wfpsqkuvib4x7&st=lprzq7xb&raw=1"
+                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/prgv69zmp0pct4b2q8aqv/amb.mp3?rlkey=7zjds1hkvghz5jerls8oz04qe&st=0fwciyae&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/j815jvawrunzoyscnba7y/ambxmas.mp3?rlkey=ge18rimvqbsd5rfzxvgo2g980&st=sqlbflst&raw=1" : "https://www.dropbox.com/scl/fi/8yjpfpx4a4x96rwasgg31/station2.mp3?rlkey=5fv9qjnjfqu3wfpsqkuvib4x7&st=lprzq7xb&raw=1"
             },
             { 
                 id: 3, name: "WeRock 102.1", img: "station3.png", 
-                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/0ma987x1qb8bro60b6pol/rck.mp3?rlkey=zee762gpkscaags3qeqyigmw5&st=dvlhakpd&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/0ma987x1qb8bro60b6pol/rck.mp3?rlkey=zee762gpkscaags3qeqyigmw5&st=dvlhakpd&raw=1" : "https://www.dropbox.com/scl/fi/1ysp37r3k199rn1mhhhnh/station3.mp3?rlkey=9u4gk8cx43fko6lvjjrb47wfv&st=hxhkd7xs&raw=1"
+                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/0ma987x1qb8bro60b6pol/rck.mp3?rlkey=zee762gpkscaags3qeqyigmw5&st=dvlhakpd&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/fxfl23xnzuoryn043qgn0/wrckxmas.mp3?rlkey=ullw9zkpa3thb138kkq4s2zib&st=s7g2pnbh&raw=1" : "https://www.dropbox.com/scl/fi/1ysp37r3k199rn1mhhhnh/station3.mp3?rlkey=9u4gk8cx43fko6lvjjrb47wfv&st=hxhkd7xs&raw=1"
             },
             { 
                 id: 4, name: "Rap 105.8", img: "station4.png", 
-                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/1oz1n78bh00kucqpjd7tw/dds.mp3?rlkey=ibj0fe3k7g04vkcctgiaolwg6&st=u9xa9muf&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/1oz1n78bh00kucqpjd7tw/dds.mp3?rlkey=ibj0fe3k7g04vkcctgiaolwg6&st=u9xa9muf&raw=1" : "https://www.dropbox.com/scl/fi/j2ctqhm7i1v6ho7x307y6/station4.mp3?rlkey=17nt6x48osye4klkcvftjga6b&st=t2qikghr&raw=1"
+                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/1oz1n78bh00kucqpjd7tw/dds.mp3?rlkey=ibj0fe3k7g04vkcctgiaolwg6&st=u9xa9muf&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/xsxjzl0m77h7koahaj2pc/rapxmas.mp3?rlkey=4jytgqfd81n56h7vw2g8qfd3p&st=eljlskv3&raw=1" : "https://www.dropbox.com/scl/fi/j2ctqhm7i1v6ho7x307y6/station4.mp3?rlkey=17nt6x48osye4klkcvftjga6b&st=t2qikghr&raw=1"
             },
             { 
                 id: 5, name: "Sandomierz 109.8", img: "station5.png", 
-                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/f9z7w2x6mxjjjl01rvrka/sand.mp3?rlkey=z9jeoewuew6z4h5lboj2921ye&st=5k395mea&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/f9z7w2x6mxjjjl01rvrka/sand.mp3?rlkey=z9jeoewuew6z4h5lboj2921ye&st=5k395mea&raw=1" : "https://www.dropbox.com/scl/fi/o7dmjcf4tr22sog0i8b8o/station5.mp3?rlkey=90mjr9kchijp7vpx76mkzglrp&st=s3ayqqlf&raw=1"
+                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/f9z7w2x6mxjjjl01rvrka/sand.mp3?rlkey=z9jeoewuew6z4h5lboj2921ye&st=5k395mea&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/4edjpcohe9859b1qyxz2m/sdmxmas.mp3?rlkey=maaqmx5sb20gy9d9y6r50am24&st=86cfejso&raw=1" : "https://www.dropbox.com/scl/fi/o7dmjcf4tr22sog0i8b8o/station5.mp3?rlkey=90mjr9kchijp7vpx76mkzglrp&st=s3ayqqlf&raw=1"
             },
             { 
                 id: 6, name: "Boards of Sandomierz", img: "station6.png", 
-                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/a89jya3imby6orrura8ge/zsd.mp3?rlkey=shuj14mtrpcnnlprjxez3ctgy&st=hmjni95s&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/a89jya3imby6orrura8ge/zsd.mp3?rlkey=shuj14mtrpcnnlprjxez3ctgy&st=hmjni95s&raw=1" : "https://www.dropbox.com/scl/fi/aqcyetmimfnbpuixjbw01/station6.mp3?rlkey=aw5ev63t4ettekowyp4uyiarp&st=bfv9sawe&raw=1"
+                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/a89jya3imby6orrura8ge/zsd.mp3?rlkey=shuj14mtrpcnnlprjxez3ctgy&st=hmjni95s&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/4vykv5wva7ehjwvnrwr2r/bosxmas.mp3?rlkey=qbewr6j0if9q6kfjz540b12r2&st=tnbno3nv&raw=1" : "https://www.dropbox.com/scl/fi/aqcyetmimfnbpuixjbw01/station6.mp3?rlkey=aw5ev63t4ettekowyp4uyiarp&st=bfv9sawe&raw=1"
             },
             { 
                 id: 7, name: "Eectro Max 102.1", img: "station7.png", 
-                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/46hoznhytgmk17we6ubao/ele.mp3?rlkey=kt6slts4v0gl28arrcz9gxqrn&st=9eh86cvb&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/46hoznhytgmk17we6ubao/ele.mp3?rlkey=kt6slts4v0gl28arrcz9gxqrn&st=9eh86cvb&raw=1" : "https://www.dropbox.com/scl/fi/4spnv26bmuisye9yory4o/station7.mp3?rlkey=m4povij6hj4exea041t1psl7x&st=h87fd8cz&raw=1"
+                src: currentSeason === 'summer' ? "https://www.dropbox.com/scl/fi/46hoznhytgmk17we6ubao/ele.mp3?rlkey=kt6slts4v0gl28arrcz9gxqrn&st=9eh86cvb&raw=1" : currentSeason === 'christmas' ? "https://www.dropbox.com/scl/fi/h4sffnpxte6ss6109526d/electxmas.mp3?rlkey=gzrgpfqbj56v5106hug3u0f2i&st=webyne2s&raw=1" : "https://www.dropbox.com/scl/fi/4spnv26bmuisye9yory4o/station7.mp3?rlkey=m4povij6hj4exea041t1psl7x&st=h87fd8cz&raw=1"
             }
         ];
 
