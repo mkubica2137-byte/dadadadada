@@ -17,6 +17,11 @@
             --signal-mute: #e74c3c;
             --wanted-gold: #f1c40f;
             --theme-glow: rgba(106, 176, 222, 0.85);
+            --cursor-scale: 1;
+        }
+        
+        html, body, a, button {
+            cursor: none !important;
         }
 
         /* Motyw Letni */
@@ -58,6 +63,46 @@
             transition: background 0.8s ease, transform 0.2s ease;
         }
 
+        #custom-cursor {
+            width: 44px;
+            height: 44px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 2500;
+            background-image: url('cursor.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            opacity: 0;
+            transform: translate3d(-100px, -100px, 0) scale(var(--cursor-scale));
+            transform-origin: top left;
+            filter: drop-shadow(0 0 6px var(--theme-glow));
+            transition: opacity 0.15s ease, filter 0.3s ease;
+            will-change: transform;
+        }
+
+        body.cursor-active #custom-cursor {
+            opacity: 1;
+        }
+
+        body.cursor-clicking {
+            --cursor-scale: 0.84;
+        }
+
+        body.cursor-hover {
+            --cursor-scale: 1.15;
+        }
+
+        @media (max-width: 600px) {
+            #custom-cursor {
+                display: none !important;
+            }
+            html, body, a, button {
+                cursor: auto !important;
+            }
+        }
+
         /* Bass Boost Screen Pulse */
         body.bass-boost.is-playing {
             animation: bassPulse 0.55s infinite alternate ease-in-out;
@@ -95,28 +140,54 @@
             50% { box-shadow: inset 0 0 120px rgba(0, 100, 255, 0.35); }
         }
 
-        /* Seasonal Visual Effects */
+        /* Season Overlay Canvas */
         #season-fx {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.8s ease;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+            opacity: 0;
+            transition: opacity 0.8s ease;
         }
-        .fx-summer {
-            box-shadow: inset 0 0 180px rgba(255, 140, 0, 0.28);
-            background: radial-gradient(circle at top right, rgba(255, 180, 0, 0.22), transparent 65%);
-            opacity: 1 !important;
+
+        #season-fx.active {
+            opacity: 1;
         }
-        .fx-christmas {
-            background-image: radial-gradient(rgba(255, 255, 255, 0.9) 2px, transparent 2px),
-                              radial-gradient(rgba(200, 235, 255, 0.7) 1.5px, transparent 1.5px);
-            background-size: 55px 55px;
-            background-position: 0 0, 27px 27px;
-            animation: snow 8s linear infinite;
-            box-shadow: inset 0 0 150px rgba(100, 200, 255, 0.2);
-            opacity: 0.5 !important;
+
+        #season-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
         }
-        @keyframes snow {
-            0% { background-position: 0px 0px, 27px 27px; }
-            100% { background-position: 250px 800px, 277px 827px; }
+
+        /* Summer Atmospheric Vignette + Sunbeams */
+        body.season-summer #season-fx::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 85% 10%, rgba(255, 205, 90, 0.28), rgba(255, 140, 0, 0.08) 38%, transparent 68%),
+                linear-gradient(125deg, rgba(255, 190, 80, 0.09) 0%, transparent 45%, rgba(255, 120, 20, 0.08) 100%);
+            box-shadow: inset 0 0 170px rgba(255, 145, 25, 0.26);
+            animation: summerShimmer 6s ease-in-out infinite alternate;
+        }
+
+        @keyframes summerShimmer {
+            0% { filter: hue-rotate(0deg) brightness(0.96); }
+            100% { filter: hue-rotate(8deg) brightness(1.08); }
+        }
+
+        /* Christmas Winter Vignette + Frost Glow */
+        body.season-christmas #season-fx::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 0%, rgba(165, 230, 255, 0.14), transparent 60%);
+            box-shadow: inset 0 0 160px rgba(110, 205, 255, 0.24);
         }
 
         /* Realistic Noise Overlay during tuning */
@@ -725,7 +796,9 @@
 <body class="power-off crt-on">
 
     <div id="noise-layer"></div>
-    <div id="season-fx"></div>
+    <div id="season-fx">
+        <canvas id="season-canvas"></canvas>
+    </div>
     <div id="police-fx"></div>
     
     <!-- Ekran startowy -->
@@ -738,6 +811,8 @@
     </div>
 
     <div class="corner-art" id="corner-art"></div>
+
+    <div id="custom-cursor"></div>
     
     <!-- Górny pasek: Tytuł + Gwiazdki Pościgu -->
     <div class="top-header">
@@ -862,7 +937,7 @@
     <audio id="ui-hover" src="hover.mp3"></audio>
 
     <script>
-        const cornerArtImages = ['bg.png', 'bg1.png'];
+        const cornerArtImages = ['bg.png', 'bg1.png', 'bg3.png'];
         const stationsList = document.getElementById('stations-list');
         const powerBtn = document.getElementById('power-toggle');
         const staticSound = document.getElementById('static-sound');
@@ -874,9 +949,12 @@
         const nowPlayingEl = document.getElementById('now-playing');
         const visualizer = document.getElementById('visualizer');
         const seasonFx = document.getElementById('season-fx');
+        const seasonCanvas = document.getElementById('season-canvas');
+        const seasonCtx = seasonCanvas ? seasonCanvas.getContext('2d') : null;
         const seasonBanner = document.getElementById('season-banner');
         const volLabel = document.getElementById('vol-label');
-        
+        const cursor = document.getElementById('custom-cursor');
+
         let isPowerOn = false;
         let masterVolume = 0.5;
         let preMuteVolume = 0.5;
@@ -889,6 +967,58 @@
         let playTimeout = null; 
         let trackInterval = null;
         let favorites = JSON.parse(localStorage.getItem('fav_stations')) || [];
+
+        let seasonParticles = [];
+        let seasonAnimId = null;
+
+        // --- IMPROVED CUSTOM CURSOR ---
+        let mouseX = -100, mouseY = -100;
+        let cursorX = -100, cursorY = -100;
+        let cursorRafId = null;
+
+        function updateCursorPosition() {
+            cursorX += (mouseX - cursorX) * 0.35;
+            cursorY += (mouseY - cursorY) * 0.35;
+
+            if (cursor) {
+                cursor.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0) scale(var(--cursor-scale))`;
+            }
+            cursorRafId = requestAnimationFrame(updateCursorPosition);
+        }
+
+        document.addEventListener('mousemove', (e) => {
+            if (window.innerWidth <= 600 || !cursor) return;
+
+            const firstMove = !document.body.classList.contains('cursor-active');
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+
+            if (firstMove) {
+                cursorX = mouseX;
+                cursorY = mouseY;
+            }
+
+            document.body.classList.add('cursor-active');
+
+            const interactive = e.target.closest('button, .station, .star, .fav-btn, .menu-item, .volume-block, a');
+            document.body.classList.toggle('cursor-hover', Boolean(interactive));
+
+            if (!cursorRafId) {
+                cursorRafId = requestAnimationFrame(updateCursorPosition);
+            }
+        });
+
+        document.addEventListener('mousedown', () => {
+            document.body.classList.add('cursor-clicking');
+        });
+
+        document.addEventListener('mouseup', () => {
+            document.body.classList.remove('cursor-clicking');
+        });
+
+        document.addEventListener('mouseleave', () => {
+            document.body.classList.remove('cursor-active', 'cursor-clicking', 'cursor-hover');
+        });
 
         // --- WEB AUDIO API SYNTH FALLBACK ---
         let audioCtx = null;
@@ -957,7 +1087,7 @@
             if (navigator.vibrate) navigator.vibrate(ms);
         }
 
-        // --- STACJE RADIOWE Z OSOBNYMI LINKAMI I UTWORAMI NA KAŻDĄ PORĘ ROKU ---
+        // --- STACJE RADIOWE ---
         const defaultStations = [
             { 
                 id: 1, name: "Select FM", img: "station1.png",
@@ -1049,14 +1179,26 @@
                     summer: ["Ibiza nad Wisłą - Club Mix", "Sunset Rave - Beach Stage", "Summer Festival Anthem 2026"],
                     christmas: ["Xmas Rave - Frosty Bassline", "Sylwestrowa Noc - Electro 102.1", "Snowstorm Techno Session"]
                 }
+            },
+            { 
+                id: 9, name: "Most Lost", img: "station9.png",
+                sources: {
+                    normal: "https://www.dropbox.com/scl/fi/t1tohhp8tsbbi89lrqcbf/Mostlost.mp3?rlkey=f8pgi8cejft6usu0qe8dwrm2a&st=2rtngngp&raw=1",
+                    summer: "https://www.dropbox.com/scl/fi/t1tohhp8tsbbi89lrqcbf/Mostlost.mp3?rlkey=f8pgi8cejft6usu0qe8dwrm2a&st=2rtngngp&raw=1",
+                    christmas: "https://www.dropbox.com/scl/fi/t1tohhp8tsbbi89lrqcbf/Mostlost.mp3?rlkey=f8pgi8cejft6usu0qe8dwrm2a&st=2rtngngp&raw=1"
+                },
+                tracksBySeason: {
+                    normal: ['🕳'],
+                    summer: ['🕳'],
+                    christmas: ['🕳']
+                }
             }
         ];
 
-        // Wczytanie tylko własnych (dodanych przez użytkownika) stacji i połączenie z domyślnymi
         let customStations = JSON.parse(localStorage.getItem('custom_user_stations')) || [];
         let stations = [...defaultStations, ...customStations];
 
-        // --- OBSŁUGA PÓR ROKU (DYNAMICZNA W LOCIE) ---
+        // --- OBSŁUGA PÓR ROKU ---
         let manualSeason = localStorage.getItem('forced_season') || 'auto';
 
         function getActiveSeason() {
@@ -1085,6 +1227,114 @@
             return station.tracks || [station.name];
         }
 
+        // --- SUMMER & CHRISTMAS OVERLAY (CANVAS PARTICLES) ---
+        function resizeSeasonCanvas() {
+            if (!seasonCanvas) return;
+            seasonCanvas.width = window.innerWidth;
+            seasonCanvas.height = window.innerHeight;
+        }
+
+        function createSeasonParticles(mode) {
+            if (!seasonCanvas) return;
+            resizeSeasonCanvas();
+            const count = mode === 'christmas' ? 85 : 35;
+            seasonParticles = Array.from({ length: count }, () => {
+                if (mode === 'christmas') {
+                    return {
+                        x: Math.random() * seasonCanvas.width,
+                        y: Math.random() * seasonCanvas.height,
+                        r: 1.2 + Math.random() * 2.8,
+                        speedY: 0.7 + Math.random() * 1.6,
+                        swaySpeed: 0.008 + Math.random() * 0.015,
+                        swayOffset: Math.random() * Math.PI * 2,
+                        swayAmp: 0.4 + Math.random() * 1.1,
+                        alpha: 0.35 + Math.random() * 0.65
+                    };
+                }
+                return {
+                    x: Math.random() * seasonCanvas.width,
+                    y: Math.random() * seasonCanvas.height,
+                    r: 1.5 + Math.random() * 3,
+                    speedX: (Math.random() - 0.5) * 0.45,
+                    speedY: -0.2 - Math.random() * 0.45,
+                    pulseSpeed: 0.015 + Math.random() * 0.02,
+                    pulseOffset: Math.random() * Math.PI * 2,
+                    alpha: 0.25 + Math.random() * 0.45
+                };
+            });
+        }
+
+        function renderSeasonParticles() {
+            if (!seasonCtx || !seasonCanvas) return;
+            seasonCtx.clearRect(0, 0, seasonCanvas.width, seasonCanvas.height);
+
+            if (currentSeason === 'christmas') {
+                for (const p of seasonParticles) {
+                    p.y += p.speedY;
+                    p.swayOffset += p.swaySpeed;
+                    p.x += Math.sin(p.swayOffset) * p.swayAmp;
+
+                    if (p.y > seasonCanvas.height + 10) {
+                        p.y = -10;
+                        p.x = Math.random() * seasonCanvas.width;
+                    }
+                    if (p.x > seasonCanvas.width + 10) p.x = -10;
+                    if (p.x < -10) p.x = seasonCanvas.width + 10;
+
+                    seasonCtx.beginPath();
+                    seasonCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    seasonCtx.fillStyle = `rgba(225, 245, 255, ${p.alpha})`;
+                    seasonCtx.fill();
+                }
+                seasonAnimId = requestAnimationFrame(renderSeasonParticles);
+            } else if (currentSeason === 'summer') {
+                for (const p of seasonParticles) {
+                    p.x += p.speedX;
+                    p.y += p.speedY;
+                    p.pulseOffset += p.pulseSpeed;
+
+                    if (p.y < -15) {
+                        p.y = seasonCanvas.height + 15;
+                        p.x = Math.random() * seasonCanvas.width;
+                    }
+                    if (p.x < -15) p.x = seasonCanvas.width + 15;
+                    if (p.x > seasonCanvas.width + 15) p.x = -15;
+
+                    const dynamicAlpha = Math.max(0.08, p.alpha + Math.sin(p.pulseOffset) * 0.2);
+                    const grad = seasonCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.5);
+                    grad.addColorStop(0, `rgba(255, 210, 105, ${dynamicAlpha})`);
+                    grad.addColorStop(1, 'rgba(255, 140, 0, 0)');
+
+                    seasonCtx.beginPath();
+                    seasonCtx.arc(p.x, p.y, p.r * 2.5, 0, Math.PI * 2);
+                    seasonCtx.fillStyle = grad;
+                    seasonCtx.fill();
+                }
+                seasonAnimId = requestAnimationFrame(renderSeasonParticles);
+            }
+        }
+
+        function updateSeasonOverlayEffect() {
+            if (seasonAnimId) {
+                cancelAnimationFrame(seasonAnimId);
+                seasonAnimId = null;
+            }
+            if (seasonCtx && seasonCanvas) {
+                resizeSeasonCanvas();
+                seasonCtx.clearRect(0, 0, seasonCanvas.width, seasonCanvas.height);
+            }
+
+            if (!seasonFx) return;
+
+            if (currentSeason === 'christmas' || currentSeason === 'summer') {
+                seasonFx.classList.add('active');
+                createSeasonParticles(currentSeason);
+                renderSeasonParticles();
+            } else {
+                seasonFx.classList.remove('active');
+            }
+        }
+
         function applySeasonVisuals() {
             currentSeason = getActiveSeason();
             const btn = document.getElementById('season-toggle');
@@ -1098,17 +1348,14 @@
             };
             if (btn) btn.innerText = labels[manualSeason] || 'PORA: AUTO';
 
-            // Reset klas
             seasonFx.className = '';
             document.body.classList.remove('season-summer', 'season-christmas');
 
             if (currentSeason === 'christmas') {
-                seasonFx.classList.add('fx-christmas');
                 document.body.classList.add('season-christmas');
                 seasonBanner.innerText = "❄️ Ramówka Zimowa / Świąteczna ❄️";
                 if (dockIcon) dockIcon.innerText = "❄️";
             } else if (currentSeason === 'summer') {
-                seasonFx.classList.add('fx-summer');
                 document.body.classList.add('season-summer');
                 seasonBanner.innerText = "☀️ Wakacyjna Ramówka Letnia ☀️";
                 if (dockIcon) dockIcon.innerText = "☀️";
@@ -1116,10 +1363,11 @@
                 seasonBanner.innerText = "Stacja Radiowa • Ramówka Standardowa";
                 if (dockIcon) dockIcon.innerText = "📻";
             }
+
+            updateSeasonOverlayEffect();
         }
 
         function rebuildAudioSources() {
-            // Zatrzymaj wszystkie obecne obiekty Audio i podmień ich URL na nową porę roku
             Object.values(activeAudios).forEach(a => {
                 a.pause();
                 a.src = "";
@@ -1147,10 +1395,9 @@
             applySeasonVisuals();
             rebuildAudioSources();
 
-            // Jeśli radio jest włączone i gra stacja, przestroj ją od razu na nową porę roku!
             if (isPowerOn && currentStationIndex !== -1) {
                 const targetStation = currentStationIndex;
-                currentStationIndex = -1; // Wymuś ponowne dostrojenie z nowym strumieniem
+                currentStationIndex = -1;
                 playStation(targetStation);
             }
         }
@@ -1199,6 +1446,13 @@
             setVolume(0.5);
         })();
 
+        window.addEventListener('resize', () => {
+            if (currentSeason === 'christmas' || currentSeason === 'summer') {
+                resizeSeasonCanvas();
+            }
+            if (isWheelMode) renderStations();
+        });
+
         function setVolume(val) {
             masterVolume = val;
             const blocks = document.querySelectorAll('.volume-block');
@@ -1236,7 +1490,6 @@
             }
         }
 
-        // --- ULUBIONE STACJE ---
         function toggleFavorite(e, id) {
             e.stopPropagation();
             vibrate(20);
@@ -1250,7 +1503,6 @@
             renderStations();
         }
 
-        // --- RENDEROWANIE STACJI ---
         function renderStations() {
             const wheelCenter = stationsList.querySelector('.wheel-center-info');
             stationsList.innerHTML = '';
@@ -1338,7 +1590,6 @@
             vibrate(20);
         }
 
-        // --- POZIOM POSZUKIWANIA (WANTED STARS) ---
         const stars = document.querySelectorAll('.star');
         stars.forEach(star => {
             star.addEventListener('click', () => {
@@ -1363,7 +1614,6 @@
             }
         }
 
-        // --- ODTWARZANIE STACJI ---
         function cycleTracks(index) {
             if (trackInterval) clearInterval(trackInterval);
             let tracks = getStationTracks(stations[index]);
@@ -1501,7 +1751,6 @@
             updateWheelCenter();
         };
 
-        // --- GESTY MOBILNE (SWIPE) ---
         let touchStartX = 0;
         let touchEndX = 0;
         const touchZone = document.getElementById('touch-zone');
@@ -1521,7 +1770,6 @@
             }
         }, {passive: true});
 
-        // --- MODALE I MENU ---
         function openModal(id) {
             document.getElementById(id).style.display = 'flex';
         }
@@ -1552,14 +1800,13 @@
 
         function resetStations() { 
             if(confirm("Zresetować wszystkie stacje i ustawienia do domyślnych?")) { 
-                localStorage.removeItem('saved_stations'); // Czyści stary popsuty cache
+                localStorage.removeItem('saved_stations');
                 localStorage.removeItem('custom_user_stations');
                 localStorage.removeItem('forced_season');
                 location.reload(); 
             } 
         }
 
-        // --- ZDARZENIA SYSTEMOWE I KLAWIATURA ---
         overlay.onclick = () => {
             initAudioContext();
             overlay.style.display = 'none';
@@ -1606,10 +1853,6 @@
                 newVol = Math.max(0, Math.min(1, newVol));
                 setVolume(newVol);
             }
-        });
-
-        window.addEventListener('resize', () => {
-            if (isWheelMode) renderStations();
         });
 
         if ('mediaSession' in navigator) {
